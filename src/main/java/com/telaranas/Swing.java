@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -48,6 +49,7 @@ public final class Swing {
     private static int landing, cinematic, boostWait;
     private static CameraType savedCamera;
     private static boolean hanging;
+    private static int shake;
 
     private static KeyMapping key(String name, int code) {
         return new KeyMapping("key.telaranas." + name, InputConstants.Type.KEYSYM, code, "key.categories.telaranas");
@@ -76,6 +78,7 @@ public final class Swing {
         if (p == null) { anchor = null; airborne = false; hanging = false; restoreCamera(mc); return; }
         if (mc.isPaused()) return;
         if (boostWait > 0) boostWait--;
+        if (shake > 0) shake--;
         if (cinematic > 0 && --cinematic == 0) restoreCamera(mc);
         if (landing > 0) {
             landing--;
@@ -85,9 +88,11 @@ public final class Swing {
             if (p.onGround()) {
                 airborne = false;
                 if (fallSpeed < -0.5) {
-                    landing = 30;
+                    landing = 34;
                     Anim.play(p, "aterrizaje");
-                    film(mc, 34);
+                    film(mc, 38);
+                    shake = 10;
+                    dust(p);
                 }
             } else if (p.isInWater() || p.getAbilities().flying) {
                 airborne = false;
@@ -229,6 +234,14 @@ public final class Swing {
         film(Minecraft.getInstance(), 22);
     }
 
+    private static void dust(LocalPlayer p) {
+        for (int i = 0; i < 40; i++) {
+            double angle = Math.PI * 2 * i / 40;
+            p.level().addParticle(ParticleTypes.CLOUD, p.getX() + Math.cos(angle) * 0.5, p.getY() + 0.1,
+                    p.getZ() + Math.sin(angle) * 0.5, Math.cos(angle) * 0.18, 0.02, Math.sin(angle) * 0.18);
+        }
+    }
+
     /** Camara en tercera persona durante la escena. */
     private static void film(Minecraft mc, int ticks) {
         if (savedCamera == null) {
@@ -265,6 +278,12 @@ public final class Swing {
     @SubscribeEvent
     public static void camera(ViewportEvent.ComputeCameraAngles e) {
         e.setRoll(e.getRoll() + roll);
+        if (shake > 0) {
+            float force = shake * 0.25F;
+            float time = shake - (float) e.getPartialTick();
+            e.setPitch(e.getPitch() + (float) Math.sin(time * 2.3F) * force);
+            e.setRoll(e.getRoll() + (float) Math.cos(time * 3.1F) * force);
+        }
     }
 
     @SubscribeEvent
