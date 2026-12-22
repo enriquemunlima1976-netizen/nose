@@ -4,8 +4,8 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="telaranas"
-version="1.4.0"
-displayName="Telaranas con fisica"
+version="1.4.1"
+displayName="Powers Core"
 description='''Balanceo con fisica para el web shooter de Powers heroes infinity war.'''
 
 [[dependencies.telaranas]]
