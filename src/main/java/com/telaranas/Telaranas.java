@@ -75,7 +75,9 @@ public class Telaranas {
             .build("spiderweb_fluid"));
 
     public Telaranas() {
+        HeroItems.SHIELD.getId(); // carga los objetos antes de registrar
         ITEMS.register(FMLJavaModLoadingContext.get().getModEventBus());
+        FMLJavaModLoadingContext.get().getModEventBus().addListener(HeroItems::tabs);
         ENTITIES.register(FMLJavaModLoadingContext.get().getModEventBus());
         CHANNEL.registerMessage(0, Action.class, Action::encode, Action::decode, Action::handle);
         CHANNEL.registerMessage(1, Mode.class, Mode::encode, Mode::decode, Mode::handle);

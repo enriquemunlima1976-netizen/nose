@@ -8,6 +8,8 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.particles.ParticleTypes;
@@ -128,6 +130,15 @@ public final class Swing {
             }
         }
 
+        if (Power.kitOf(p) == Power.Kit.FLASH && p.isSprinting() && !p.isShiftKeyDown() && !p.isUnderWater()) {
+            BlockPos below = BlockPos.containing(p.getX(), p.getY() - 0.1, p.getZ());
+            Vec3 m = p.getDeltaMovement();
+            if (p.level().getFluidState(below).is(FluidTags.WATER) && m.y <= 0) {
+                p.setDeltaMovement(m.x, p.isInWater() ? 0.1 : 0, m.z);
+                p.setOnGround(true);
+            }
+        }
+
         if (!mc.options.keyUse.isDown()) needRelease = false;
         boolean wants = holding && Telaranas.clientSwingMode && mc.options.keyUse.isDown() && mc.screen == null;
         if (!wants || p.isInWater() || p.getAbilities().flying) {
@@ -232,7 +243,7 @@ public final class Swing {
     static void animate(LocalPlayer p, Power power) {
         switch (power) {
             case DISPARO, RAFAGA, RED, TIRON_ENEMIGO, LANZAMIENTO -> Anim.play(p, "lanzar");
-            case SUPERSALTO, EMBESTIDA -> {
+            case SUPERSALTO, EMBESTIDA, IMPULSO, CARGA -> {
                 anchor = null;
                 airborne = true;
                 somersault(p);
@@ -244,6 +255,7 @@ public final class Swing {
                 Vec3 look = p.getLookAngle();
                 p.setDeltaMovement(look.x * 1.2, -2.2, look.z * 1.2);
             }
+            case DESCARGA, AGARRE, ONDA -> Anim.play(p, "lanzar");
             default -> Anim.play(p, "concentrar");
         }
     }

@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'com.telaranas'
-version = '1.3.0'
+version = '1.4.0'
 base { archivesName = 'telaranas-forge-1.20.1' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 

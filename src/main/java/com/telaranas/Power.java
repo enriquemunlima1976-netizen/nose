@@ -19,15 +19,40 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 
-/** Las 10 habilidades del traje. */
+/** Habilidades de cada equipo. */
 public enum Power {
     DISPARO(10), RAFAGA(60), RED(200), TIRON_ENEMIGO(60), LANZAMIENTO(100),
-    SUPERSALTO(60), EMBESTIDA(80), ESCUDO(400), SENTIDO(300), PICADA(100);
+    SUPERSALTO(60), EMBESTIDA(80), ESCUDO(400), SENTIDO(300), PICADA(100),
+    VELOCIDAD(Kit.FLASH, 300), IMPULSO(Kit.FLASH, 40), LENTO(Kit.FLASH, 400), TORBELLINO(Kit.FLASH, 200), DESCARGA(Kit.FLASH, 80),
+    BLOQUEO(Kit.ESCUDO, 160), CARGA(Kit.ESCUDO, 80), GOLPE_SUELO(Kit.ESCUDO, 160),
+    ONDA(Kit.GUANTE, 100), LEVITAR(Kit.GUANTE, 200), AGARRE(Kit.GUANTE, 60), CHASQUIDO(Kit.GUANTE, 6000);
 
+    public enum Kit { ARANA, FLASH, ESCUDO, GUANTE }
+
+    public final Kit kit;
     public final int cooldown;
 
     Power(int cooldown) {
+        this(Kit.ARANA, cooldown);
+    }
+
+    Power(Kit kit, int cooldown) {
+        this.kit = kit;
         this.cooldown = cooldown;
+    }
+
+    /** El objeto en la mano manda sobre el traje puesto. null = ninguno. */
+    public static Kit kitOf(Player p) {
+        if (p.getMainHandItem().is(HeroItems.GLOVE.get()) || p.getOffhandItem().is(HeroItems.GLOVE.get())) return Kit.GUANTE;
+        if (p.getMainHandItem().is(HeroItems.SHIELD.get()) || p.getOffhandItem().is(HeroItems.SHIELD.get())) return Kit.ESCUDO;
+        for (var stack : p.getArmorSlots()) {
+            if (String.valueOf(ForgeRegistries.ITEMS.getKey(stack.getItem())).startsWith("telaranas:flash_")) return Kit.FLASH;
+        }
+        return wearingSuit(p) ? Kit.ARANA : null;
+    }
+
+    public static java.util.List<Power> of(Kit kit) {
+        return java.util.Arrays.stream(values()).filter(x -> x.kit == kit).toList();
     }
 
     public static boolean wearingSuit(Player p) {
@@ -44,9 +69,10 @@ public enum Power {
         static void handle(Use m, Supplier<NetworkEvent.Context> ctx) {
             ctx.get().enqueueWork(() -> {
                 ServerPlayer p = ctx.get().getSender();
-                if (p == null || !p.isAlive() || p.isSpectator() || !wearingSuit(p)) return;
+                if (p == null || !p.isAlive() || p.isSpectator()) return;
                 if (m.id < 0 || m.id >= values().length) return;
                 Power power = values()[m.id];
+                if (power.kit != kitOf(p)) return;
                 long now = p.level().getGameTime();
                 String key = "telaranas_cd_" + m.id;
                 long ready = p.getPersistentData().getLong(key);
@@ -100,8 +126,58 @@ public enum Power {
             }
             case SENTIDO -> { for (LivingEntity t : near(p, 32)) give(t, MobEffects.GLOWING, 200, 0); }
             case PICADA -> p.getPersistentData().putBoolean("telaranas_picada", true);
+            case VELOCIDAD -> {
+                give(p, MobEffects.MOVEMENT_SPEED, 200, 5);
+                give(p, MobEffects.DIG_SPEED, 200, 2);
+            }
+            case IMPULSO -> push(p, new Vec3(look.x * 3, 0.2, look.z * 3));
+            case LENTO -> { for (LivingEntity t : near(p, 12)) give(t, MobEffects.MOVEMENT_SLOWDOWN, 120, 5); }
+            case TORBELLINO -> blast(p, 6, 5F, 0.9);
+            case DESCARGA -> {
+                LivingEntity t = aimed(p);
+                if (t == null) return;
+                t.hurt(p.damageSources().indirectMagic(p, p), 10F);
+                ((ServerLevel) p.level()).sendParticles(ParticleTypes.ELECTRIC_SPARK, t.getX(), t.getY() + 1, t.getZ(), 40, 0.4, 0.6, 0.4, 0.2);
+            }
+            case BLOQUEO -> give(p, MobEffects.DAMAGE_RESISTANCE, 60, 3);
+            case CARGA -> {
+                push(p, new Vec3(look.x * 1.8, 0.25, look.z * 1.8));
+                give(p, MobEffects.DAMAGE_RESISTANCE, 40, 2);
+                for (LivingEntity t : p.level().getEntitiesOfClass(LivingEntity.class,
+                        p.getBoundingBox().expandTowards(look.x * 6, 0, look.z * 6).inflate(1),
+                        e -> e != p && !e.isAlliedTo(p))) {
+                    t.hurt(p.damageSources().playerAttack(p), 9F);
+                    t.knockback(1.6, -look.x, -look.z);
+                }
+            }
+            case GOLPE_SUELO -> blast(p, 5, 8F, 0.8);
+            case ONDA -> blast(p, 10, 12F, 1.6);
+            case LEVITAR -> { for (LivingEntity t : near(p, 10)) give(t, MobEffects.LEVITATION, 60, 1); }
+            case AGARRE -> {
+                LivingEntity t = aimed(p);
+                if (t == null) return;
+                t.setDeltaMovement(p.position().subtract(t.position()).normalize().scale(1.8).add(0, 0.35, 0));
+                t.hurtMarked = true;
+            }
+            case CHASQUIDO -> {
+                // hasta 5 enemigos; no afecta a jugadores ni a jefes
+                near(p, 24).stream()
+                        .filter(t -> t instanceof net.minecraft.world.entity.monster.Enemy && t.getMaxHealth() < 100)
+                        .limit(5).forEach(t -> {
+                            ((ServerLevel) p.level()).sendParticles(ParticleTypes.ASH, t.getX(), t.getY() + 1, t.getZ(), 80, 0.3, 0.7, 0.3, 0.02);
+                            t.hurt(p.damageSources().indirectMagic(p, p), 1000F);
+                        });
+            }
         }
         p.level().playSound(null, p.blockPosition(), SoundEvents.FISHING_BOBBER_THROW, SoundSource.PLAYERS, 1F, 1.3F);
+    }
+
+    private static void blast(ServerPlayer p, double radius, float damage, double force) {
+        for (LivingEntity t : near(p, radius)) {
+            t.hurt(p.damageSources().playerAttack(p), damage);
+            t.knockback(force, p.getX() - t.getX(), p.getZ() - t.getZ());
+        }
+        ((ServerLevel) p.level()).sendParticles(ParticleTypes.EXPLOSION, p.getX(), p.getY() + 0.5, p.getZ(), 12, radius / 3, 0.2, radius / 3, 0);
     }
 
     private static void shoot(ServerPlayer p, float angle) {
