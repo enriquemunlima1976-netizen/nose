@@ -29,7 +29,7 @@ public final class Energy {
 
     /** 5 puntos por segundo. */
     public static void tick(ServerPlayer p) {
-        if (p.tickCount % 10 == 0 && get(p) < MAX) set(p, get(p) + (p.isCreative() ? MAX : 3 - p.tickCount / 10 % 2));
+        if (p.tickCount % 10 == 0 && get(p) < MAX && !Speed.active(p)) set(p, get(p) + (p.isCreative() ? MAX : 3 - p.tickCount / 10 % 2));
     }
 
     public record Sync(int value) {

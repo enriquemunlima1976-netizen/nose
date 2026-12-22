@@ -21,6 +21,7 @@ public final class Hud {
 
     private static final KeyMapping NEXT = key("cambiar", GLFW.GLFW_KEY_N);
     private static final KeyMapping USE = key("usar", GLFW.GLFW_KEY_M);
+    private static final KeyMapping SPEED = key("velocidad", GLFW.GLFW_KEY_H);
     private static final long[] READY = new long[Power.values().length];
     private static int selected;
 
@@ -34,6 +35,7 @@ public final class Hud {
         public static void keys(RegisterKeyMappingsEvent e) {
             e.register(NEXT);
             e.register(USE);
+            e.register(SPEED);
         }
     }
 
@@ -50,10 +52,13 @@ public final class Hud {
         java.util.List<Power> list = Power.of(Power.kitOf(p));
         int total = list.size();
         selected %= total;
+        while (SPEED.consumeClick()) {
+            if (Power.kitOf(p) == Power.Kit.FLASH) Telaranas.CHANNEL.sendToServer(new Power.Use(Power.VELOCIDAD.ordinal()));
+        }
         while (NEXT.consumeClick()) selected = (selected + (p.isShiftKeyDown() ? total - 1 : 1)) % total;
         while (USE.consumeClick()) {
             Power power = list.get(selected);
-            if (!p.isCreative() && Energy.client < power.cost()) continue;
+            if (!p.isCreative() && Energy.client < power.cost() && !(power == Power.VELOCIDAD && Speed.running(p))) continue;
             if (left(p, power.ordinal()) > 0 || (power == Power.PICADA && p.onGround())) continue;
             READY[power.ordinal()] = p.level().getGameTime() + power.cooldown;
             Telaranas.CHANNEL.sendToServer(new Power.Use(power.ordinal()));
@@ -91,6 +96,7 @@ public final class Hud {
             int color = left > 0 || noEnergy ? 0x888888 : 0xFFFFFF;
             g.drawString(mc.font, name, x + 4, y + 2, color);
             String info = left > 0 ? (left + 19) / 20 + "s" : String.valueOf(power.cost());
+            if (power == Power.VELOCIDAD) info = Speed.running(p) ? "ON" : "OFF";
             g.drawString(mc.font, info, x + panel - 4 - mc.font.width(info), y + 2, noEnergy ? 0xFF6060 : 0x80C8FF);
             y += 14;
         }

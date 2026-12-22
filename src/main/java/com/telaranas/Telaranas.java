@@ -142,6 +142,7 @@ public class Telaranas {
     private void onTick(TickEvent.PlayerTickEvent e) {
         if (e.phase != TickEvent.Phase.END || !(e.player instanceof ServerPlayer p)) return;
         Energy.tick(p);
+        Speed.tick(p);
         if (!p.getPersistentData().getBoolean("telaranas_picada") || !(p.onGround() || p.isInWater())) return;
         p.getPersistentData().putBoolean("telaranas_picada", false);
         for (LivingEntity t : p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(5),

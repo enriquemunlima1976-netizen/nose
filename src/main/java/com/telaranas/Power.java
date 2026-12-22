@@ -23,7 +23,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 public enum Power {
     DISPARO(10), RAFAGA(60), RED(200), TIRON_ENEMIGO(60), LANZAMIENTO(100),
     SUPERSALTO(60), EMBESTIDA(80), ESCUDO(400), SENTIDO(300), PICADA(100),
-    VELOCIDAD(Kit.FLASH, 300), IMPULSO(Kit.FLASH, 40), LENTO(Kit.FLASH, 400), TORBELLINO(Kit.FLASH, 200), DESCARGA(Kit.FLASH, 80),
+    VELOCIDAD(Kit.FLASH, 10), IMPULSO(Kit.FLASH, 40), LENTO(Kit.FLASH, 400), TORBELLINO(Kit.FLASH, 200), DESCARGA(Kit.FLASH, 80),
     BLOQUEO(Kit.ESCUDO, 160), CARGA(Kit.ESCUDO, 80), GOLPE_SUELO(Kit.ESCUDO, 160),
     ONDA(Kit.GUANTE, 100), LEVITAR(Kit.GUANTE, 200), AGARRE(Kit.GUANTE, 60), CHASQUIDO(Kit.GUANTE, 6000);
 
@@ -82,6 +82,11 @@ public enum Power {
                 long ready = p.getPersistentData().getLong(key);
                 // margen para la latencia; ignora esperas de otra partida
                 if (now + 5 < ready && ready - now <= power.cooldown) return;
+                if (power == VELOCIDAD) {
+                    p.getPersistentData().putLong(key, now + power.cooldown);
+                    Speed.toggle(p);
+                    return;
+                }
                 if (!p.isCreative()) {
                     if (Energy.get(p) < power.cost()) return;
                     Energy.set(p, Energy.get(p) - power.cost());
@@ -134,10 +139,7 @@ public enum Power {
             }
             case SENTIDO -> { for (LivingEntity t : near(p, 32)) give(t, MobEffects.GLOWING, 200, 0); }
             case PICADA -> p.getPersistentData().putBoolean("telaranas_picada", true);
-            case VELOCIDAD -> {
-                give(p, MobEffects.MOVEMENT_SPEED, 200, 5);
-                give(p, MobEffects.DIG_SPEED, 200, 2);
-            }
+            case VELOCIDAD -> { }   // se maneja en Speed
             case IMPULSO -> push(p, new Vec3(look.x * 3, 0.2, look.z * 3));
             case LENTO -> { for (LivingEntity t : near(p, 12)) give(t, MobEffects.MOVEMENT_SLOWDOWN, 120, 5); }
             case TORBELLINO -> blast(p, 6, 5F, 0.9);

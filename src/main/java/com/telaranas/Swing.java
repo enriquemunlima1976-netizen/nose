@@ -130,7 +130,7 @@ public final class Swing {
             }
         }
 
-        if (Power.kitOf(p) == Power.Kit.FLASH && p.isSprinting() && !p.isShiftKeyDown() && !p.isUnderWater()) {
+        if (Speed.running(p) && !p.isShiftKeyDown() && !p.isUnderWater()) {
             BlockPos below = BlockPos.containing(p.getX(), p.getY() - 0.1, p.getZ());
             Vec3 m = p.getDeltaMovement();
             if (p.level().getFluidState(below).is(FluidTags.WATER) && m.y <= 0) {
