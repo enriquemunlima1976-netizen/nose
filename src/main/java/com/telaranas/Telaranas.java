@@ -81,6 +81,7 @@ public class Telaranas {
         ENTITIES.register(FMLJavaModLoadingContext.get().getModEventBus());
         CHANNEL.registerMessage(0, Action.class, Action::encode, Action::decode, Action::handle);
         CHANNEL.registerMessage(1, Mode.class, Mode::encode, Mode::decode, Mode::handle);
+        CHANNEL.registerMessage(3, Energy.Sync.class, Energy.Sync::encode, Energy.Sync::decode, Energy.Sync::handle);
         CHANNEL.registerMessage(2, Power.Use.class, Power.Use::encode, Power.Use::decode, Power.Use::handle);
         MinecraftForge.EVENT_BUS.addListener(this::onUse);
         MinecraftForge.EVENT_BUS.addListener(this::onFall);
@@ -140,6 +141,7 @@ public class Telaranas {
 
     private void onTick(TickEvent.PlayerTickEvent e) {
         if (e.phase != TickEvent.Phase.END || !(e.player instanceof ServerPlayer p)) return;
+        Energy.tick(p);
         if (!p.getPersistentData().getBoolean("telaranas_picada") || !(p.onGround() || p.isInWater())) return;
         p.getPersistentData().putBoolean("telaranas_picada", false);
         for (LivingEntity t : p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(5),
@@ -162,6 +164,7 @@ public class Telaranas {
     private void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
         if (e.getEntity() instanceof ServerPlayer p) {
             CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Mode(swingMode(p)));
+            Energy.sync(p);
         }
     }
 }

@@ -55,6 +55,10 @@ public enum Power {
         return java.util.Arrays.stream(values()).filter(x -> x.kit == kit).toList();
     }
 
+    public int cost() {
+        return this == CHASQUIDO ? Energy.MAX : Math.min(60, 8 + cooldown / 8);
+    }
+
     public static boolean wearingSuit(Player p) {
         for (var stack : p.getArmorSlots()) {
             if (String.valueOf(ForgeRegistries.ITEMS.getKey(stack.getItem()))
@@ -78,6 +82,10 @@ public enum Power {
                 long ready = p.getPersistentData().getLong(key);
                 // margen para la latencia; ignora esperas de otra partida
                 if (now + 5 < ready && ready - now <= power.cooldown) return;
+                if (!p.isCreative()) {
+                    if (Energy.get(p) < power.cost()) return;
+                    Energy.set(p, Energy.get(p) - power.cost());
+                }
                 p.getPersistentData().putLong(key, now + power.cooldown);
                 power.run(p);
             });

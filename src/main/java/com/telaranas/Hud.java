@@ -53,6 +53,7 @@ public final class Hud {
         while (NEXT.consumeClick()) selected = (selected + (p.isShiftKeyDown() ? total - 1 : 1)) % total;
         while (USE.consumeClick()) {
             Power power = list.get(selected);
+            if (!p.isCreative() && Energy.client < power.cost()) continue;
             if (left(p, power.ordinal()) > 0 || (power == Power.PICADA && p.onGround())) continue;
             READY[power.ordinal()] = p.level().getGameTime() + power.cooldown;
             Telaranas.CHANNEL.sendToServer(new Power.Use(power.ordinal()));
@@ -67,17 +68,31 @@ public final class Hud {
         if (p == null || mc.options.hideGui || mc.options.renderDebug || Power.kitOf(p) == null) return;
         java.util.List<Power> list = Power.of(Power.kitOf(p));
         GuiGraphics g = e.getGuiGraphics();
-        int width = g.guiWidth();
-        int y = g.guiHeight() / 2 - list.size() * 6;
+        int panel = 138;
+        int x = g.guiWidth() - panel - 4;
+        int y = g.guiHeight() / 2 - (list.size() * 14 + 16) / 2;
+
+        // barra de energia
+        g.fill(x, y, x + panel, y + 13, 0xB0101018);
+        g.fill(x + 2, y + 2, x + 2 + (panel - 4) * Energy.client / Energy.MAX, y + 11, 0xFF2FA8E0);
+        g.drawCenteredString(mc.font, I18n.get("hud.telaranas.energia", Energy.client), x + panel / 2, y + 3, 0xFFFFFF);
+        y += 16;
+
         for (Power power : list) {
-            int i = power.ordinal();
-            String text = I18n.get("power.telaranas." + power.name().toLowerCase(java.util.Locale.ROOT));
-            long left = left(p, i);
-            if (left > 0) text += " " + (left + 19) / 20 + "s";
-            int x = width - mc.font.width(text) - 6;
-            g.fill(x - 3, y - 2, width - 2, y + 10, list.indexOf(power) == selected % list.size() ? 0xC0B02020 : 0x70000000);
-            g.drawString(mc.font, text, x, y, left > 0 ? 0x888888 : 0xFFFFFF);
-            y += 12;
+            long left = left(p, power.ordinal());
+            boolean marked = list.indexOf(power) == selected % list.size();
+            boolean noEnergy = !p.isCreative() && Energy.client < power.cost();
+            g.fill(x, y, x + panel, y + 13, marked ? 0xC0802020 : 0x80101018);
+            if (marked) g.fill(x - 3, y, x - 1, y + 13, 0xFFFFD040);
+            // barra de recarga: se llena hasta que la habilidad esta lista
+            int ready = (int) ((panel) * (power.cooldown - left) / power.cooldown);
+            g.fill(x, y + 11, x + ready, y + 13, left > 0 ? 0xFF808080 : 0xFF50D060);
+            String name = I18n.get("power.telaranas." + power.name().toLowerCase(java.util.Locale.ROOT));
+            int color = left > 0 || noEnergy ? 0x888888 : 0xFFFFFF;
+            g.drawString(mc.font, name, x + 4, y + 2, color);
+            String info = left > 0 ? (left + 19) / 20 + "s" : String.valueOf(power.cost());
+            g.drawString(mc.font, info, x + panel - 4 - mc.font.width(info), y + 2, noEnergy ? 0xFF6060 : 0x80C8FF);
+            y += 14;
         }
     }
 }
