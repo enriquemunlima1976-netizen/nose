@@ -1,0 +1,17 @@
+-d
+/tmp/out2
+-Xmaxerrs
+3000
+src/main/java/com/leyendas/mod/VillainType.java
+src/main/java/com/leyendas/mod/HeroEvents.java
+src/main/java/com/leyendas/mod/Hero.java
+src/main/java/com/leyendas/mod/HeroData.java
+src/main/java/com/leyendas/mod/Network.java
+src/main/java/com/leyendas/mod/ClientState.java
+src/main/java/com/leyendas/mod/Villains.java
+src/main/java/com/leyendas/mod/Powers.java
+src/main/java/com/leyendas/mod/LeyendasMod.java
+src/main/java/com/leyendas/mod/EmblemItem.java
+src/main/java/com/leyendas/mod/Villain.java
+src/main/java/com/leyendas/mod/client/VillainRenderer.java
+src/main/java/com/leyendas/mod/client/Keys.java
