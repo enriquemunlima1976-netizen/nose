@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'com.telaranas'
-version = '1.0.0'
+version = '1.1.0'
 base { archivesName = 'telaranas-forge-1.20.1' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
@@ -18,10 +18,14 @@ minecraft {
     }
 }
 
-repositories { mavenCentral() }
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.kosmx.dev/' }
+}
 
 dependencies {
     minecraft 'net.minecraftforge:forge:1.20.1-47.3.0'
+    implementation fg.deobf('dev.kosmx.player-anim:player-animation-lib-forge:1.0.2-rc1+1.20')
 }
 
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

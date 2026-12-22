@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -41,6 +42,12 @@ public final class Swing {
     private static boolean diving;
     private static boolean needRelease;
     private static float tilt, roll;
+    private static final KeyMapping BOOST = key("propulsion", GLFW.GLFW_KEY_Y);
+    private static boolean airborne;       // despues de usar la telarana
+    private static double fallSpeed;
+    private static int landing, cinematic, boostWait;
+    private static CameraType savedCamera;
+    private static boolean hanging;
 
     private static KeyMapping key(String name, int code) {
         return new KeyMapping("key.telaranas." + name, InputConstants.Type.KEYSYM, code, "key.categories.telaranas");
@@ -53,6 +60,7 @@ public final class Swing {
             e.register(MODE);
             e.register(ZIP);
             e.register(DIVE);
+            e.register(BOOST);
         }
     }
 
@@ -65,10 +73,40 @@ public final class Swing {
         if (e.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
-        if (p == null) { anchor = null; return; }
+        if (p == null) { anchor = null; airborne = false; hanging = false; restoreCamera(mc); return; }
         if (mc.isPaused()) return;
-        if (flip > 0) flip--;
+        if (boostWait > 0) boostWait--;
+        if (cinematic > 0 && --cinematic == 0) restoreCamera(mc);
+        if (landing > 0) {
+            landing--;
+            p.setDeltaMovement(0, Math.min(0, p.getDeltaMovement().y), 0);
+        }
+        if (airborne && anchor == null) {
+            if (p.onGround()) {
+                airborne = false;
+                if (fallSpeed < -0.5) {
+                    landing = 30;
+                    Anim.play(p, "aterrizaje");
+                    film(mc, 34);
+                }
+            } else if (p.isInWater() || p.getAbilities().flying) {
+                airborne = false;
+            }
+        }
+        fallSpeed = p.getDeltaMovement().y;
+        boolean boost = false;
+        while (BOOST.consumeClick()) boost = true;
+        if (boost && anchor != null && boostWait == 0) {
+            p.setDeltaMovement(p.getDeltaMovement().add(p.getLookAngle().scale(1.1)).add(0, 0.25, 0));
+            boostWait = 20;
+            send(Telaranas.ZIP);
+        }
+        if (hanging && anchor == null) {
+            hanging = false;
+            if (flip == 0) Anim.play(p, null);
+        }
         if (cooldown > 0) cooldown--;
+        if (flip > 0) flip--;
         if (p.onGround()) diving = false;
 
         while (MODE.consumeClick()) { anchor = null; send(Telaranas.TOGGLE); }
@@ -78,6 +116,7 @@ public final class Swing {
             if (holding && !p.onGround()) {
                 anchor = null;
                 diving = true;
+                airborne = true;
                 Vec3 look = p.getLookAngle();
                 p.setDeltaMovement(look.x * 1.2, -2.2, look.z * 1.2);
                 send(Telaranas.DIVE);
@@ -111,6 +150,10 @@ public final class Swing {
         Vec3 at = target(p);
         if (at == null) return;
         anchor = at;
+        airborne = true;
+        landing = 0;
+        hanging = true;
+        Anim.play(p, "balanceo");
         rope = Math.max(3, at.distanceTo(p.position()));
         if (p.onGround()) p.setDeltaMovement(p.getDeltaMovement().add(0, 0.6, 0));
         send(Telaranas.SWING);
@@ -132,12 +175,20 @@ public final class Swing {
             if (away > 0) v = v.subtract(out.scale(away));
             v = v.subtract(out.scale(Math.min(0.6, (dist - rope) * 0.2)));
         }
-        if (mc.options.keyUp.isDown()) {      // impulsarse hacia donde miras
-            Vec3 look = p.getLookAngle();
-            Vec3 push = look.subtract(out.scale(look.dot(out)));
-            v = v.add(push.scale(0.035));
+        // W adelante/atras y A/D de lado a lado, segun donde miras
+        double yaw = Math.toRadians(p.getYRot());
+        Vec3 forward = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
+        Vec3 right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
+        Vec3 push = Vec3.ZERO;
+        if (mc.options.keyUp.isDown()) push = push.add(forward);
+        if (mc.options.keyDown.isDown()) push = push.subtract(forward);
+        if (mc.options.keyRight.isDown()) push = push.add(right);
+        if (mc.options.keyLeft.isDown()) push = push.subtract(right);
+        if (push.lengthSqr() > 0) {
+            v = v.add(push.normalize().scale(0.05)).scale(1.01);
+        } else {
+            v = v.scale(0.985);               // sin teclas, el gancho te sostiene
         }
-        v = v.scale(1.012);                   // compensa la friccion del aire
         if (v.length() > 2.6) v = v.normalize().scale(2.6);
         p.setDeltaMovement(v);
         p.resetFallDistance();
@@ -152,7 +203,7 @@ public final class Swing {
             Vec3 v = p.getDeltaMovement();
             p.setDeltaMovement(v.x * 1.25, Math.max(v.y, 0) + 0.55, v.z * 1.25);
         }
-        if (p.getDeltaMovement().horizontalDistance() > 0.6) flip = 14;
+        if (p.getDeltaMovement().horizontalDistance() > 0.5) somersault(p);
         send(Telaranas.SWING);
     }
 
@@ -162,12 +213,36 @@ public final class Swing {
         Vec3 way = at.subtract(p.position());
         anchor = null;
         p.setDeltaMovement(way.normalize().scale(Math.min(2.6, 0.8 + way.length() * 0.06)).add(0, 0.35, 0));
-        flip = 14;
+        airborne = true;
+        landing = 0;
+        somersault(p);
         cooldown = 20;
         send(Telaranas.ZIP);
     }
 
     // ---------- Animaciones ----------
+
+    private static void somersault(LocalPlayer p) {
+        flip = 20;
+        hanging = false;
+        Anim.play(p, "voltereta");
+        film(Minecraft.getInstance(), 22);
+    }
+
+    /** Camara en tercera persona durante la escena. */
+    private static void film(Minecraft mc, int ticks) {
+        if (savedCamera == null) {
+            savedCamera = mc.options.getCameraType();
+            if (savedCamera.isFirstPerson()) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        }
+        cinematic = ticks;
+    }
+
+    private static void restoreCamera(Minecraft mc) {
+        if (savedCamera != null) mc.options.setCameraType(savedCamera);
+        savedCamera = null;
+        cinematic = 0;
+    }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void before(RenderPlayerEvent.Pre e) {
@@ -175,10 +250,9 @@ public final class Swing {
         PoseStack pose = e.getPoseStack();
         pose.pushPose();
         float yaw = e.getEntity().getYRot();
-        float spin = flip > 0 ? (14 - flip + e.getPartialTick()) / 14F * 360F : 0;
         pose.translate(0, 0.9, 0);
         pose.mulPose(Axis.YP.rotationDegrees(-yaw));
-        pose.mulPose(Axis.XP.rotationDegrees(tilt + Math.min(spin, 360)));
+        pose.mulPose(Axis.XP.rotationDegrees(tilt));
         pose.mulPose(Axis.YP.rotationDegrees(yaw));
         pose.translate(0, -0.9, 0);
     }

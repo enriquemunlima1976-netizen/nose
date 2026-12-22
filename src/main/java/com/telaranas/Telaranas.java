@@ -1,6 +1,12 @@
 package com.telaranas;
 
 import java.util.function.Supplier;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.item.Item;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.RegistryObject;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -28,7 +34,8 @@ import net.minecraftforge.registries.ForgeRegistries;
 @Mod(Telaranas.MODID)
 public class Telaranas {
     public static final String MODID = "telaranas";
-    private static final ResourceLocation SHOOTER = new ResourceLocation("powers_heroes_infinity_war", "shoot");
+    private static final java.util.Set<String> SHOOTERS = java.util.Set.of(
+            "powers_heroes_infinity_war:shoot", "powers_heroes_infinity_war:fwofemowf", "powers_heroes_infinity_war:wed");
     private static final String VERSION = "1";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
@@ -60,7 +67,16 @@ public class Telaranas {
         }
     }
 
+    public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MODID);
+    public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, MODID);
+    public static final RegistryObject<Item> FLUID = ITEMS.register("spiderweb_fluid", () -> new Item(new Item.Properties()));
+    public static final RegistryObject<EntityType<WebShot>> SHOT = ENTITIES.register("spiderweb_fluid", () -> EntityType.Builder
+            .<WebShot>of(WebShot::new, MobCategory.MISC).sized(0.25F, 0.25F).clientTrackingRange(4).updateInterval(10)
+            .build("spiderweb_fluid"));
+
     public Telaranas() {
+        ITEMS.register(FMLJavaModLoadingContext.get().getModEventBus());
+        ENTITIES.register(FMLJavaModLoadingContext.get().getModEventBus());
         CHANNEL.registerMessage(0, Action.class, Action::encode, Action::decode, Action::handle);
         CHANNEL.registerMessage(1, Mode.class, Mode::encode, Mode::decode, Mode::handle);
         MinecraftForge.EVENT_BUS.addListener(this::onUse);
@@ -70,7 +86,7 @@ public class Telaranas {
     }
 
     public static boolean isShooter(ItemStack stack) {
-        return SHOOTER.equals(ForgeRegistries.ITEMS.getKey(stack.getItem()));
+        return SHOOTERS.contains(String.valueOf(ForgeRegistries.ITEMS.getKey(stack.getItem())));
     }
 
     public static boolean holding(Player p) {
@@ -81,12 +97,19 @@ public class Telaranas {
         return p.level().isClientSide ? clientSwingMode : p.getPersistentData().getBoolean("telaranas_modo");
     }
 
-    /** En modo balanceo se anula el disparo original. */
+    /** Sustituye el uso original: dispara spiderweb fluid, o nada si se balancea. */
     private void onUse(PlayerInteractEvent.RightClickItem e) {
-        if (isShooter(e.getItemStack()) && swingMode(e.getEntity())) {
-            e.setCancellationResult(InteractionResult.CONSUME);
-            e.setCanceled(true);
+        if (!isShooter(e.getItemStack())) return;
+        Player p = e.getEntity();
+        if (!p.level().isClientSide && !swingMode(p) && !p.getCooldowns().isOnCooldown(e.getItemStack().getItem())) {
+            WebShot shot = new WebShot(p.level(), p);
+            shot.shootFromRotation(p, p.getXRot(), p.getYRot(), 0F, 2.8F, 0.5F);
+            p.level().addFreshEntity(shot);
+            p.getCooldowns().addCooldown(e.getItemStack().getItem(), 8);
+            p.level().playSound(null, p.blockPosition(), SoundEvents.FISHING_BOBBER_THROW, SoundSource.PLAYERS, 1F, 1.6F);
         }
+        e.setCancellationResult(InteractionResult.CONSUME);
+        e.setCanceled(true);
     }
 
     private static void act(ServerPlayer p, int id) {
