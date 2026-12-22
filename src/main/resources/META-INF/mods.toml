@@ -1,0 +1,16 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="telaranas"
+version="1.0.0"
+displayName="Telaranas con fisica"
+description='''Balanceo con fisica para el web shooter de Powers heroes infinity war.'''
+
+[[dependencies.telaranas]]
+modId="powers_heroes_infinity_war"
+mandatory=true
+versionRange="[1.0.0,)"
+ordering="AFTER"
+side="BOTH"

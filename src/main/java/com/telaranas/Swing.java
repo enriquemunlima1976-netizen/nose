@@ -1,0 +1,235 @@
+package com.telaranas;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ComputeFovModifierEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.RenderPlayerEvent;
+import net.minecraftforge.client.event.ViewportEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.lwjgl.glfw.GLFW;
+
+/** Fisica y animaciones: todo en el cliente, donde se calcula el movimiento. */
+@Mod.EventBusSubscriber(modid = Telaranas.MODID, value = Dist.CLIENT)
+public final class Swing {
+    private Swing() {}
+
+    private static final KeyMapping MODE = key("modo", GLFW.GLFW_KEY_B);
+    private static final KeyMapping ZIP = key("tiron", GLFW.GLFW_KEY_Z);
+    private static final KeyMapping DIVE = key("picada", GLFW.GLFW_KEY_X);
+
+    private static Vec3 anchor;
+    private static double rope;
+    private static int flip;       // ticks que quedan de voltereta
+    private static int cooldown;
+    private static boolean diving;
+    private static boolean needRelease;
+    private static float tilt, roll;
+
+    private static KeyMapping key(String name, int code) {
+        return new KeyMapping("key.telaranas." + name, InputConstants.Type.KEYSYM, code, "key.categories.telaranas");
+    }
+
+    @Mod.EventBusSubscriber(modid = Telaranas.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+    public static final class Register {
+        @SubscribeEvent
+        public static void keys(RegisterKeyMappingsEvent e) {
+            e.register(MODE);
+            e.register(ZIP);
+            e.register(DIVE);
+        }
+    }
+
+    private static void send(int id) {
+        Telaranas.CHANNEL.sendToServer(new Telaranas.Action(id));
+    }
+
+    @SubscribeEvent
+    public static void tick(TickEvent.ClientTickEvent e) {
+        if (e.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer p = mc.player;
+        if (p == null) { anchor = null; return; }
+        if (mc.isPaused()) return;
+        if (flip > 0) flip--;
+        if (cooldown > 0) cooldown--;
+        if (p.onGround()) diving = false;
+
+        while (MODE.consumeClick()) { anchor = null; send(Telaranas.TOGGLE); }
+        boolean holding = Telaranas.holding(p);
+        while (ZIP.consumeClick()) if (holding && cooldown == 0) zip(p);
+        while (DIVE.consumeClick()) {
+            if (holding && !p.onGround()) {
+                anchor = null;
+                diving = true;
+                Vec3 look = p.getLookAngle();
+                p.setDeltaMovement(look.x * 1.2, -2.2, look.z * 1.2);
+                send(Telaranas.DIVE);
+            }
+        }
+
+        if (!mc.options.keyUse.isDown()) needRelease = false;
+        boolean wants = holding && Telaranas.clientSwingMode && mc.options.keyUse.isDown() && mc.screen == null;
+        if (!wants || p.isInWater() || p.getAbilities().flying) {
+            if (anchor != null) release(p, false);
+        } else if (anchor == null && !needRelease) {
+            attach(p);
+        }
+        if (anchor != null) physics(mc, p);
+
+        // suaviza la inclinacion del cuerpo y de la camara
+        Vec3 v = p.getDeltaMovement();
+        double side = -v.x * Math.cos(Math.toRadians(p.getYRot())) - v.z * Math.sin(Math.toRadians(p.getYRot()));
+        float wantTilt = anchor != null ? (float) Math.min(60, v.horizontalDistance() * 45) : diving ? 140F : 0F;
+        float wantRoll = anchor != null ? (float) Math.max(-12, Math.min(12, side * 14)) : 0F;
+        tilt += (wantTilt - tilt) * 0.25F;
+        roll += (wantRoll - roll) * 0.2F;
+    }
+
+    private static Vec3 target(LocalPlayer p) {
+        HitResult hit = p.pick(48, 1F, false);
+        return hit.getType() == HitResult.Type.BLOCK ? hit.getLocation() : null;
+    }
+
+    private static void attach(LocalPlayer p) {
+        Vec3 at = target(p);
+        if (at == null) return;
+        anchor = at;
+        rope = Math.max(3, at.distanceTo(p.position()));
+        if (p.onGround()) p.setDeltaMovement(p.getDeltaMovement().add(0, 0.6, 0));
+        send(Telaranas.SWING);
+    }
+
+    /** Pendulo: la gravedad la pone el juego, la cuerda impide alejarse. */
+    private static void physics(Minecraft mc, LocalPlayer p) {
+        Vec3 offset = p.position().subtract(anchor);
+        double dist = offset.length();
+        if (dist < 1.5) { release(p, false); return; }
+        Vec3 out = offset.scale(1 / dist);
+        Vec3 v = p.getDeltaMovement();
+
+        if (mc.options.keySprint.isDown()) rope = Math.max(3, rope - 0.35);   // recoger
+        if (mc.options.keyShift.isDown()) rope = Math.min(48, rope + 0.35);   // soltar cuerda
+
+        if (dist > rope) {
+            double away = v.dot(out);
+            if (away > 0) v = v.subtract(out.scale(away));
+            v = v.subtract(out.scale(Math.min(0.6, (dist - rope) * 0.2)));
+        }
+        if (mc.options.keyUp.isDown()) {      // impulsarse hacia donde miras
+            Vec3 look = p.getLookAngle();
+            Vec3 push = look.subtract(out.scale(look.dot(out)));
+            v = v.add(push.scale(0.035));
+        }
+        v = v.scale(1.012);                   // compensa la friccion del aire
+        if (v.length() > 2.6) v = v.normalize().scale(2.6);
+        p.setDeltaMovement(v);
+        p.resetFallDistance();
+        if (p.tickCount % 20 == 0) send(Telaranas.SWING);
+
+        if (mc.options.keyJump.isDown()) { release(p, true); needRelease = true; }
+    }
+
+    private static void release(LocalPlayer p, boolean boost) {
+        anchor = null;
+        if (boost) {
+            Vec3 v = p.getDeltaMovement();
+            p.setDeltaMovement(v.x * 1.25, Math.max(v.y, 0) + 0.55, v.z * 1.25);
+        }
+        if (p.getDeltaMovement().horizontalDistance() > 0.6) flip = 14;
+        send(Telaranas.SWING);
+    }
+
+    private static void zip(LocalPlayer p) {
+        Vec3 at = target(p);
+        if (at == null) return;
+        Vec3 way = at.subtract(p.position());
+        anchor = null;
+        p.setDeltaMovement(way.normalize().scale(Math.min(2.6, 0.8 + way.length() * 0.06)).add(0, 0.35, 0));
+        flip = 14;
+        cooldown = 20;
+        send(Telaranas.ZIP);
+    }
+
+    // ---------- Animaciones ----------
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void before(RenderPlayerEvent.Pre e) {
+        if (e.getEntity() != Minecraft.getInstance().player) return;
+        PoseStack pose = e.getPoseStack();
+        pose.pushPose();
+        float yaw = e.getEntity().getYRot();
+        float spin = flip > 0 ? (14 - flip + e.getPartialTick()) / 14F * 360F : 0;
+        pose.translate(0, 0.9, 0);
+        pose.mulPose(Axis.YP.rotationDegrees(-yaw));
+        pose.mulPose(Axis.XP.rotationDegrees(tilt + Math.min(spin, 360)));
+        pose.mulPose(Axis.YP.rotationDegrees(yaw));
+        pose.translate(0, -0.9, 0);
+    }
+
+    @SubscribeEvent
+    public static void after(RenderPlayerEvent.Post e) {
+        if (e.getEntity() == Minecraft.getInstance().player) e.getPoseStack().popPose();
+    }
+
+    @SubscribeEvent
+    public static void camera(ViewportEvent.ComputeCameraAngles e) {
+        e.setRoll(e.getRoll() + roll);
+    }
+
+    @SubscribeEvent
+    public static void fov(ComputeFovModifierEvent e) {
+        if (anchor == null && !diving) return;
+        double speed = e.getPlayer().getDeltaMovement().length();
+        e.setNewFovModifier(e.getNewFovModifier() + (float) Math.min(0.3, speed * 0.15));
+    }
+
+    @SubscribeEvent
+    public static void web(RenderLevelStageEvent e) {
+        LocalPlayer p = Minecraft.getInstance().player;
+        if (anchor == null || p == null || e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        float pt = e.getPartialTick();
+        Vec3 cam = e.getCamera().getPosition();
+        double yaw = Math.toRadians(p.getYRot());
+        Vec3 hand = p.getPosition(pt).add(-Math.cos(yaw) * 0.35 - Math.sin(yaw) * 0.3, 1.2,
+                -Math.sin(yaw) * 0.35 + Math.cos(yaw) * 0.3);
+        Vec3 way = anchor.subtract(hand);
+        Vec3 n = way.normalize();
+        PoseStack pose = e.getPoseStack();
+        pose.pushPose();
+        pose.translate(-cam.x, -cam.y, -cam.z);
+        Matrix4f m = pose.last().pose();
+        Matrix3f nm = pose.last().normal();
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        for (int k = -1; k <= 1; k++) {
+            Vec3 a = hand.add(0, k * 0.012, 0);
+            Vec3 b = anchor.add(0, k * 0.012, 0);
+            vertex(lines, m, nm, a, n);
+            vertex(lines, m, nm, b, n);
+        }
+        buffers.endBatch(RenderType.lines());
+        pose.popPose();
+    }
+
+    private static void vertex(VertexConsumer c, Matrix4f m, Matrix3f nm, Vec3 at, Vec3 n) {
+        c.vertex(m, (float) at.x, (float) at.y, (float) at.z).color(240, 240, 245, 255)
+                .normal(nm, (float) n.x, (float) n.y, (float) n.z).endVertex();
+    }
+}
