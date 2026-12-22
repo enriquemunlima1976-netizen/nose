@@ -79,6 +79,7 @@ public class Telaranas {
         ENTITIES.register(FMLJavaModLoadingContext.get().getModEventBus());
         CHANNEL.registerMessage(0, Action.class, Action::encode, Action::decode, Action::handle);
         CHANNEL.registerMessage(1, Mode.class, Mode::encode, Mode::decode, Mode::handle);
+        CHANNEL.registerMessage(2, Power.Use.class, Power.Use::encode, Power.Use::decode, Power.Use::handle);
         MinecraftForge.EVENT_BUS.addListener(this::onUse);
         MinecraftForge.EVENT_BUS.addListener(this::onFall);
         MinecraftForge.EVENT_BUS.addListener(this::onTick);
@@ -101,7 +102,14 @@ public class Telaranas {
     private void onUse(PlayerInteractEvent.RightClickItem e) {
         if (!isShooter(e.getItemStack())) return;
         Player p = e.getEntity();
-        if (!p.level().isClientSide && !swingMode(p) && !p.getCooldowns().isOnCooldown(e.getItemStack().getItem())) {
+        boolean held = false;
+        if (!p.level().isClientSide) {
+            // mantener pulsado repite el evento cada 4 ticks
+            long now = p.level().getGameTime();
+            held = now - p.getPersistentData().getLong("telaranas_clic") <= 6;
+            p.getPersistentData().putLong("telaranas_clic", now);
+        }
+        if (!p.level().isClientSide && !held && !swingMode(p) && !p.getCooldowns().isOnCooldown(e.getItemStack().getItem())) {
             WebShot shot = new WebShot(p.level(), p);
             shot.shootFromRotation(p, p.getXRot(), p.getYRot(), 0F, 2.8F, 0.5F);
             p.level().addFreshEntity(shot);

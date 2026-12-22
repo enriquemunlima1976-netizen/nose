@@ -133,6 +133,7 @@ public final class Swing {
         if (!wants || p.isInWater() || p.getAbilities().flying) {
             if (anchor != null) release(p, false);
         } else if (anchor == null && !needRelease) {
+            needRelease = true;
             attach(p);
         }
         if (anchor != null) physics(mc, p);
@@ -155,6 +156,7 @@ public final class Swing {
         Vec3 at = target(p);
         if (at == null) return;
         anchor = at;
+        needRelease = true;   // una sola telarana por clic
         airborne = true;
         landing = 0;
         hanging = true;
@@ -226,6 +228,25 @@ public final class Swing {
     }
 
     // ---------- Animaciones ----------
+
+    static void animate(LocalPlayer p, Power power) {
+        switch (power) {
+            case DISPARO, RAFAGA, RED, TIRON_ENEMIGO, LANZAMIENTO -> Anim.play(p, "lanzar");
+            case SUPERSALTO, EMBESTIDA -> {
+                anchor = null;
+                airborne = true;
+                somersault(p);
+            }
+            case PICADA -> {
+                anchor = null;
+                diving = true;
+                airborne = true;
+                Vec3 look = p.getLookAngle();
+                p.setDeltaMovement(look.x * 1.2, -2.2, look.z * 1.2);
+            }
+            default -> Anim.play(p, "concentrar");
+        }
+    }
 
     private static void somersault(LocalPlayer p) {
         flip = 20;
