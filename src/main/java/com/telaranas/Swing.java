@@ -9,6 +9,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -51,6 +52,7 @@ public final class Swing {
     private static int landing, cinematic, boostWait;
     private static CameraType savedCamera;
     private static boolean hanging;
+    private static final KeyMapping REMOVE = key("quitar", GLFW.GLFW_KEY_J);
     private static int shake;
 
     private static KeyMapping key(String name, int code) {
@@ -65,6 +67,7 @@ public final class Swing {
             e.register(ZIP);
             e.register(DIVE);
             e.register(BOOST);
+            e.register(REMOVE);
         }
     }
 
@@ -118,6 +121,7 @@ public final class Swing {
 
         while (MODE.consumeClick()) { anchor = null; send(Telaranas.TOGGLE); }
         boolean holding = Telaranas.holding(p);
+        while (REMOVE.consumeClick()) { anchor = null; send(Telaranas.UNEQUIP); }
         while (ZIP.consumeClick()) if (holding && cooldown == 0) zip(p);
         while (DIVE.consumeClick()) {
             if (holding && !p.onGround()) {
@@ -140,7 +144,11 @@ public final class Swing {
         }
 
         if (!mc.options.keyUse.isDown()) needRelease = false;
-        boolean wants = holding && Telaranas.clientSwingMode && mc.options.keyUse.isDown() && mc.screen == null;
+        boolean shooter = Telaranas.isShooter(p.getMainHandItem()) || Telaranas.isShooter(p.getOffhandItem());
+        // con guantes: mano vacia y sin apuntar a algo al alcance
+        boolean gloves = Gloves.worn(p) && p.getMainHandItem().isEmpty()
+                && (anchor != null || mc.hitResult == null || mc.hitResult.getType() == HitResult.Type.MISS);
+        boolean wants = ((shooter && Telaranas.clientSwingMode) || gloves) && mc.options.keyUse.isDown() && mc.screen == null;
         if (!wants || p.isInWater() || p.getAbilities().flying) {
             if (anchor != null) release(p, false);
         } else if (anchor == null && !needRelease) {
@@ -163,8 +171,20 @@ public final class Swing {
         return hit.getType() == HitResult.Type.BLOCK ? hit.getLocation() : null;
     }
 
+    /** Donde apuntas; si no hay nada, busca un poco mas arriba. */
+    private static Vec3 findAnchor(LocalPlayer p) {
+        Vec3 eye = p.getEyePosition();
+        for (int up = 0; up <= 45; up += 5) {
+            Vec3 dir = Vec3.directionFromRotation(Math.max(-90, p.getXRot() - up), p.getYRot());
+            HitResult hit = p.level().clip(new ClipContext(eye, eye.add(dir.scale(72)),
+                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+            if (hit.getType() == HitResult.Type.BLOCK) return hit.getLocation();
+        }
+        return null;
+    }
+
     private static void attach(LocalPlayer p) {
-        Vec3 at = target(p);
+        Vec3 at = findAnchor(p);
         if (at == null) return;
         anchor = at;
         needRelease = true;   // una sola telarana por clic
@@ -185,13 +205,24 @@ public final class Swing {
         Vec3 out = offset.scale(1 / dist);
         Vec3 v = p.getDeltaMovement();
 
-        if (mc.options.keySprint.isDown()) rope = Math.max(3, rope - 0.35);   // recoger
-        if (mc.options.keyShift.isDown()) rope = Math.min(48, rope + 0.35);   // soltar cuerda
+        if (mc.options.keySprint.isDown()) rope = Math.max(2.5, rope - 0.32);   // recoger
+        if (mc.options.keyShift.isDown()) rope = Math.min(72, rope + 0.3);      // soltar cuerda
 
-        if (dist > rope) {
+        // acorta sola la cuerda para no arrastrarte por el suelo
+        HitResult floor = p.level().clip(new ClipContext(anchor, anchor.subtract(0, rope + 1.2, 0),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, p));
+        if (floor.getType() == HitResult.Type.BLOCK && !p.onGround()) {
+            double safe = Math.max(2.5, anchor.y - floor.getLocation().y - 1.2);
+            if (rope > safe) rope = Math.max(safe, rope - 0.6);
+        }
+
+        double stretch = dist - rope;
+        if (stretch > 0) {                     // cuerda elastica
             double away = v.dot(out);
-            if (away > 0) v = v.subtract(out.scale(away));
-            v = v.subtract(out.scale(Math.min(0.6, (dist - rope) * 0.2)));
+            double pull = Math.min(0.42, 0.55 * stretch + 1.25 * Math.max(0, away));
+            v = v.subtract(out.scale(pull));
+            double left = v.dot(out);
+            if (stretch > rope * 0.12 && left > 0) v = v.subtract(out.scale(left));
         }
         // W adelante/atras y A/D de lado a lado, segun donde miras
         double yaw = Math.toRadians(p.getYRot());
@@ -219,7 +250,7 @@ public final class Swing {
         anchor = null;
         if (boost) {
             Vec3 v = p.getDeltaMovement();
-            p.setDeltaMovement(v.x * 1.25, Math.max(v.y, 0) + 0.55, v.z * 1.25);
+            p.setDeltaMovement(v.x * 1.25, Math.max(v.y, 0) + 0.55, v.z * 1.25);   // impulso al soltarte
         }
         if (p.getDeltaMovement().horizontalDistance() > 0.5) somersault(p);
         send(Telaranas.SWING);

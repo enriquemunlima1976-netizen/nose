@@ -44,7 +44,7 @@ public class Telaranas {
     /** Copia del modo en el cliente. */
     public static boolean clientSwingMode = false;
 
-    public static final int TOGGLE = 0, SWING = 1, ZIP = 2, DIVE = 3;
+    public static final int TOGGLE = 0, SWING = 1, ZIP = 2, DIVE = 3, UNEQUIP = 4;
 
     public record Action(int id) {
         static void encode(Action m, FriendlyByteBuf b) { b.writeByte(m.id); }
@@ -81,6 +81,10 @@ public class Telaranas {
         ENTITIES.register(FMLJavaModLoadingContext.get().getModEventBus());
         CHANNEL.registerMessage(0, Action.class, Action::encode, Action::decode, Action::handle);
         CHANNEL.registerMessage(1, Mode.class, Mode::encode, Mode::decode, Mode::handle);
+        CHANNEL.registerMessage(4, Gloves.Sync.class, Gloves.Sync::encode, Gloves.Sync::decode, Gloves.Sync::handle);
+        MinecraftForge.EVENT_BUS.addListener(Gloves::onTrack);
+        MinecraftForge.EVENT_BUS.addListener(Gloves::onRespawn);
+        MinecraftForge.EVENT_BUS.addListener(Gloves::onDimension);
         CHANNEL.registerMessage(3, Energy.Sync.class, Energy.Sync::encode, Energy.Sync::decode, Energy.Sync::handle);
         CHANNEL.registerMessage(2, Power.Use.class, Power.Use::encode, Power.Use::decode, Power.Use::handle);
         MinecraftForge.EVENT_BUS.addListener(this::onUse);
@@ -94,7 +98,7 @@ public class Telaranas {
     }
 
     public static boolean holding(Player p) {
-        return isShooter(p.getMainHandItem()) || isShooter(p.getOffhandItem());
+        return isShooter(p.getMainHandItem()) || isShooter(p.getOffhandItem()) || Gloves.worn(p);
     }
 
     private static boolean swingMode(Player p) {
@@ -124,6 +128,10 @@ public class Telaranas {
     }
 
     private static void act(ServerPlayer p, int id) {
+        if (id == UNEQUIP) {
+            Gloves.unequip(p);
+            return;
+        }
         if (!holding(p)) return;
         long now = p.level().getGameTime();
         if (id == TOGGLE) {
@@ -166,6 +174,7 @@ public class Telaranas {
         if (e.getEntity() instanceof ServerPlayer p) {
             CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Mode(swingMode(p)));
             Energy.sync(p);
+            Gloves.sync(p);
         }
     }
 }
