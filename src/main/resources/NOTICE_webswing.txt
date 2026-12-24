@@ -1,4 +1,4 @@
-Los guantes (forma y texturas) y el diseno del balanceo estan adaptados de
+El diseno del balanceo esta adaptado de
 "Web Swing" 1.0.0, distribuido con licencia MIT segun sus metadatos (no indica autor).
 
 MIT License

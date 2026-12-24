@@ -8,6 +8,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -19,8 +20,9 @@ import org.lwjgl.glfw.GLFW;
 public final class Hud {
     private Hud() {}
 
-    private static final KeyMapping NEXT = key("cambiar", GLFW.GLFW_KEY_N);
-    private static final KeyMapping USE = key("usar", GLFW.GLFW_KEY_M);
+    private static final KeyMapping NEXT = new KeyMapping("key.telaranas.cambiar2",
+            InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_MIDDLE, "key.categories.telaranas");
+    private static final KeyMapping USE = key("usar2", GLFW.GLFW_KEY_Z);
     private static final KeyMapping SPEED = key("velocidad", GLFW.GLFW_KEY_H);
     private static final long[] READY = new long[Power.values().length];
     private static int selected;
@@ -55,7 +57,7 @@ public final class Hud {
         while (SPEED.consumeClick()) {
             if (Power.kitOf(p) == Power.Kit.FLASH) Telaranas.CHANNEL.sendToServer(new Power.Use(Power.VELOCIDAD.ordinal()));
         }
-        while (NEXT.consumeClick()) selected = (selected + (p.isShiftKeyDown() ? total - 1 : 1)) % total;
+        while (NEXT.consumeClick()) next(p, total);
         while (USE.consumeClick()) {
             Power power = list.get(selected);
             if (!p.isCreative() && Energy.client < power.cost() && !(power == Power.VELOCIDAD && Speed.running(p))) continue;
@@ -64,6 +66,22 @@ public final class Hud {
             Telaranas.CHANNEL.sendToServer(new Power.Use(power.ordinal()));
             Swing.animate(p, power);
         }
+    }
+
+    /** Boton central: cambia de poder. Sin traje, funciona como siempre. */
+    @SubscribeEvent
+    public static void mouse(InputEvent.MouseButton.Pre e) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer p = mc.player;
+        if (e.getAction() != GLFW.GLFW_PRESS || mc.screen != null || p == null || !NEXT.matchesMouse(e.getButton())) return;
+        Power.Kit kit = Power.kitOf(p);
+        if (kit == null) return;
+        next(p, Power.of(kit).size());
+        e.setCanceled(true);
+    }
+
+    private static void next(LocalPlayer p, int total) {
+        selected = (selected + (p.isShiftKeyDown() ? total - 1 : 1)) % total;
     }
 
     @SubscribeEvent

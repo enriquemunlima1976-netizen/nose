@@ -23,8 +23,6 @@ public final class HeroItems {
     public static final RegistryObject<Item> GLOVE = Telaranas.ITEMS.register("guantelete",
             () -> new Item(new Item.Properties().stacksTo(1)));
 
-    public static final RegistryObject<Item> GLOVES = Telaranas.ITEMS.register("guantes", Gloves.GloveItem::new);
-
     private static RegistryObject<Item> armor(String name, ArmorItem.Type type) {
         return Telaranas.ITEMS.register(name, () -> new ArmorItem(ArmorMaterials.IRON, type, new Item.Properties()) {
             @Override
@@ -42,6 +40,5 @@ public final class HeroItems {
         e.accept(BOOTS);
         e.accept(SHIELD);
         e.accept(GLOVE);
-        e.accept(GLOVES);
     }
 }

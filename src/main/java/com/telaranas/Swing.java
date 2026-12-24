@@ -18,6 +18,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ComputeFovModifierEvent;
+import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
@@ -36,7 +37,7 @@ public final class Swing {
     private Swing() {}
 
     private static final KeyMapping MODE = key("modo", GLFW.GLFW_KEY_B);
-    private static final KeyMapping ZIP = key("tiron", GLFW.GLFW_KEY_Z);
+    private static final KeyMapping ZIP = key("tiron2", GLFW.GLFW_KEY_C);
     private static final KeyMapping DIVE = key("picada", GLFW.GLFW_KEY_X);
 
     private static Vec3 anchor;
@@ -52,7 +53,7 @@ public final class Swing {
     private static int landing, cinematic, boostWait;
     private static CameraType savedCamera;
     private static boolean hanging;
-    private static final KeyMapping REMOVE = key("quitar", GLFW.GLFW_KEY_J);
+    private static boolean twoHands;
     private static int shake;
 
     private static KeyMapping key(String name, int code) {
@@ -67,7 +68,6 @@ public final class Swing {
             e.register(ZIP);
             e.register(DIVE);
             e.register(BOOST);
-            e.register(REMOVE);
         }
     }
 
@@ -121,7 +121,6 @@ public final class Swing {
 
         while (MODE.consumeClick()) { anchor = null; send(Telaranas.TOGGLE); }
         boolean holding = Telaranas.holding(p);
-        while (REMOVE.consumeClick()) { anchor = null; send(Telaranas.UNEQUIP); }
         while (ZIP.consumeClick()) if (holding && cooldown == 0) zip(p);
         while (DIVE.consumeClick()) {
             if (holding && !p.onGround()) {
@@ -145,10 +144,7 @@ public final class Swing {
 
         if (!mc.options.keyUse.isDown()) needRelease = false;
         boolean shooter = Telaranas.isShooter(p.getMainHandItem()) || Telaranas.isShooter(p.getOffhandItem());
-        // con guantes: mano vacia y sin apuntar a algo al alcance
-        boolean gloves = Gloves.worn(p) && p.getMainHandItem().isEmpty()
-                && (anchor != null || mc.hitResult == null || mc.hitResult.getType() == HitResult.Type.MISS);
-        boolean wants = ((shooter && Telaranas.clientSwingMode) || gloves) && mc.options.keyUse.isDown() && mc.screen == null;
+        boolean wants = shooter && Telaranas.clientSwingMode && mc.options.keyUse.isDown() && mc.screen == null;
         if (!wants || p.isInWater() || p.getAbilities().flying) {
             if (anchor != null) release(p, false);
         } else if (anchor == null && !needRelease) {
@@ -191,6 +187,7 @@ public final class Swing {
         airborne = true;
         landing = 0;
         hanging = true;
+        twoHands = false;
         Anim.play(p, "balanceo");
         rope = Math.max(3, at.distanceTo(p.position()));
         if (p.onGround()) p.setDeltaMovement(p.getDeltaMovement().add(0, 0.6, 0));
@@ -238,6 +235,7 @@ public final class Swing {
         } else {
             v = v.scale(0.985);               // sin teclas, el gancho te sostiene
         }
+        if (twoHands) v = v.scale(0.985);
         if (v.length() > 2.6) v = v.normalize().scale(2.6);
         p.setDeltaMovement(v);
         p.resetFallDistance();
@@ -267,6 +265,25 @@ public final class Swing {
         somersault(p);
         cooldown = 20;
         send(Telaranas.ZIP);
+    }
+
+    @SubscribeEvent
+    public static void leftClick(InputEvent.MouseButton.Pre e) {
+        Minecraft mc = Minecraft.getInstance();
+        if (anchor == null || mc.screen != null || mc.player == null || e.getAction() != GLFW.GLFW_PRESS
+                || !mc.options.keyAttack.matchesMouse(e.getButton())) return;
+        twoHands = !twoHands;
+        Anim.play(mc.player, twoHands ? "colgado" : "balanceo");
+        film(mc, 20);
+    }
+
+    /** Colgado, el clic izquierdo no golpea ni rompe bloques. */
+    @SubscribeEvent
+    public static void noAttack(InputEvent.InteractionKeyMappingTriggered e) {
+        if (anchor != null && e.isAttack()) {
+            e.setSwingHand(false);
+            e.setCanceled(true);
+        }
     }
 
     // ---------- Animaciones ----------
@@ -364,10 +381,6 @@ public final class Swing {
         float pt = e.getPartialTick();
         Vec3 cam = e.getCamera().getPosition();
         double yaw = Math.toRadians(p.getYRot());
-        Vec3 hand = p.getPosition(pt).add(-Math.cos(yaw) * 0.35 - Math.sin(yaw) * 0.3, 1.2,
-                -Math.sin(yaw) * 0.35 + Math.cos(yaw) * 0.3);
-        Vec3 way = anchor.subtract(hand);
-        Vec3 n = way.normalize();
         PoseStack pose = e.getPoseStack();
         pose.pushPose();
         pose.translate(-cam.x, -cam.y, -cam.z);
@@ -375,11 +388,15 @@ public final class Swing {
         Matrix3f nm = pose.last().normal();
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         VertexConsumer lines = buffers.getBuffer(RenderType.lines());
-        for (int k = -1; k <= 1; k++) {
-            Vec3 a = hand.add(0, k * 0.012, 0);
-            Vec3 b = anchor.add(0, k * 0.012, 0);
-            vertex(lines, m, nm, a, n);
-            vertex(lines, m, nm, b, n);
+        // side: 1 = mano derecha, -1 = mano izquierda
+        for (int side = 1; side >= (twoHands ? -1 : 1); side -= 2) {
+            Vec3 hand = p.getPosition(pt).add(-Math.cos(yaw) * 0.35 * side - Math.sin(yaw) * 0.3, twoHands ? 2.1 : 1.2,
+                    -Math.sin(yaw) * 0.35 * side + Math.cos(yaw) * 0.3);
+            Vec3 n = anchor.subtract(hand).normalize();
+            for (int k = -1; k <= 1; k++) {
+                vertex(lines, m, nm, hand.add(0, k * 0.012, 0), n);
+                vertex(lines, m, nm, anchor.add(0, k * 0.012, 0), n);
+            }
         }
         buffers.endBatch(RenderType.lines());
         pose.popPose();
