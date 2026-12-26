@@ -6,9 +6,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.language.I18n;
+import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
-import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -20,8 +20,7 @@ import org.lwjgl.glfw.GLFW;
 public final class Hud {
     private Hud() {}
 
-    private static final KeyMapping NEXT = new KeyMapping("key.telaranas.cambiar2",
-            InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_MIDDLE, "key.categories.telaranas");
+    private static final KeyMapping NEXT = key("cambiar3", GLFW.GLFW_KEY_X);
     private static final KeyMapping USE = key("usar2", GLFW.GLFW_KEY_Z);
     private static final KeyMapping SPEED = key("velocidad", GLFW.GLFW_KEY_H);
     private static final long[] READY = new long[Power.values().length];
@@ -60,24 +59,16 @@ public final class Hud {
         while (NEXT.consumeClick()) next(p, total);
         while (USE.consumeClick()) {
             Power power = list.get(selected);
+            if (power.needsCartridge() && !Power.hasCartridge(p)) {
+                p.displayClientMessage(Component.translatable("msg.telaranas.sin_cartucho"), true);
+                continue;
+            }
             if (!p.isCreative() && Energy.client < power.cost() && !(power == Power.VELOCIDAD && Speed.running(p))) continue;
             if (left(p, power.ordinal()) > 0 || (power == Power.PICADA && p.onGround())) continue;
             READY[power.ordinal()] = p.level().getGameTime() + power.cooldown;
             Telaranas.CHANNEL.sendToServer(new Power.Use(power.ordinal()));
             Swing.animate(p, power);
         }
-    }
-
-    /** Boton central: cambia de poder. Sin traje, funciona como siempre. */
-    @SubscribeEvent
-    public static void mouse(InputEvent.MouseButton.Pre e) {
-        Minecraft mc = Minecraft.getInstance();
-        LocalPlayer p = mc.player;
-        if (e.getAction() != GLFW.GLFW_PRESS || mc.screen != null || p == null || !NEXT.matchesMouse(e.getButton())) return;
-        Power.Kit kit = Power.kitOf(p);
-        if (kit == null) return;
-        next(p, Power.of(kit).size());
-        e.setCanceled(true);
     }
 
     private static void next(LocalPlayer p, int total) {

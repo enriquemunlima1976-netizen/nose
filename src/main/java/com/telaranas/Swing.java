@@ -20,6 +20,8 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ComputeFovModifierEvent;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.event.RenderHandEvent;
+import net.minecraft.world.InteractionHand;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.client.event.ViewportEvent;
@@ -38,7 +40,7 @@ public final class Swing {
 
     private static final KeyMapping MODE = key("modo", GLFW.GLFW_KEY_B);
     private static final KeyMapping ZIP = key("tiron2", GLFW.GLFW_KEY_C);
-    private static final KeyMapping DIVE = key("picada", GLFW.GLFW_KEY_X);
+    private static final KeyMapping DIVE = key("picada2", GLFW.GLFW_KEY_N);
 
     private static Vec3 anchor;
     private static double rope;
@@ -54,6 +56,8 @@ public final class Swing {
     private static CameraType savedCamera;
     private static boolean hanging;
     private static boolean twoHands;
+    private static final int THROW = 10;
+    private static int throwTicks;
     private static int shake;
 
     private static KeyMapping key(String name, int code) {
@@ -83,6 +87,7 @@ public final class Swing {
         if (p == null) { anchor = null; airborne = false; hanging = false; restoreCamera(mc); return; }
         if (mc.isPaused()) return;
         if (boostWait > 0) boostWait--;
+        if (throwTicks > 0) throwTicks--;
         if (shake > 0) shake--;
         if (cinematic > 0 && --cinematic == 0) restoreCamera(mc);
         if (landing > 0) {
@@ -288,9 +293,29 @@ public final class Swing {
 
     // ---------- Animaciones ----------
 
+    /** Primera persona: la mano sube y se estira hacia delante. */
+    @SubscribeEvent
+    public static void hand(RenderHandEvent e) {
+        if (throwTicks <= 0) return;
+        float t = Math.max(0, Math.min(1, (THROW - throwTicks + e.getPartialTick()) / THROW));
+        float f = (float) Math.sin(t * Math.PI);
+        PoseStack pose = e.getPoseStack();
+        if (e.getHand() == InteractionHand.MAIN_HAND) {
+            pose.translate(-0.25F * f, 0.3F * f, -0.35F * f);
+            pose.mulPose(Axis.XP.rotationDegrees(18F * f));
+        } else {
+            // deshace el movimiento para no arrastrar la otra mano
+            pose.mulPose(Axis.XP.rotationDegrees(-18F * f));
+            pose.translate(0.25F * f, -0.3F * f, 0.35F * f);
+        }
+    }
+
     static void animate(LocalPlayer p, Power power) {
         switch (power) {
-            case DISPARO, RAFAGA, RED, TIRON_ENEMIGO, LANZAMIENTO -> Anim.play(p, "lanzar");
+            case DISPARO, RAFAGA, RED, TIRON_ENEMIGO, LANZAMIENTO -> {
+                Anim.play(p, "lanzar");
+                throwTicks = THROW;
+            }
             case SUPERSALTO, EMBESTIDA, IMPULSO, CARGA -> {
                 anchor = null;
                 airborne = true;

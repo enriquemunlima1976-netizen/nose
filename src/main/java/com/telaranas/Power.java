@@ -51,6 +51,17 @@ public enum Power {
         return wearingSuit(p) ? Kit.ARANA : null;
     }
 
+    public boolean needsCartridge() {
+        return this == DISPARO || this == RAFAGA;
+    }
+
+    public static boolean hasCartridge(Player p) {
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+            if (is(p.getInventory().getItem(i), "powers_heroes_ultimate:lanzatelara")) return true;
+        }
+        return false;
+    }
+
     private static boolean is(net.minecraft.world.item.ItemStack stack, String id) {
         return id.equals(String.valueOf(ForgeRegistries.ITEMS.getKey(stack.getItem())));
     }
@@ -81,6 +92,7 @@ public enum Power {
                 if (m.id < 0 || m.id >= values().length) return;
                 Power power = values()[m.id];
                 if (power.kit != kitOf(p)) return;
+                if (power.needsCartridge() && !hasCartridge(p)) return;
                 long now = p.level().getGameTime();
                 String key = "telaranas_cd_" + m.id;
                 long ready = p.getPersistentData().getLong(key);

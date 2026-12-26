@@ -17,57 +17,25 @@
     }
    },
    {
-    "tick": 0,
-    "easing": "EASEINOUTSINE",
-    "leftArm": {
-     "pitch": 0,
-     "roll": 0
-    }
-   },
-   {
     "tick": 3,
     "easing": "EASEINOUTSINE",
     "rightArm": {
-     "pitch": -95,
-     "roll": 0
-    }
-   },
-   {
-    "tick": 3,
-    "easing": "EASEINOUTSINE",
-    "leftArm": {
-     "pitch": 25,
-     "roll": 0
+     "pitch": -100,
+     "roll": 12
     }
    },
    {
     "tick": 7,
     "easing": "EASEINOUTSINE",
     "rightArm": {
-     "pitch": -90,
-     "roll": 0
-    }
-   },
-   {
-    "tick": 7,
-    "easing": "EASEINOUTSINE",
-    "leftArm": {
-     "pitch": 20,
-     "roll": 0
+     "pitch": -92,
+     "roll": 8
     }
    },
    {
     "tick": 10,
     "easing": "EASEINOUTSINE",
     "rightArm": {
-     "pitch": 0,
-     "roll": 0
-    }
-   },
-   {
-    "tick": 10,
-    "easing": "EASEINOUTSINE",
-    "leftArm": {
      "pitch": 0,
      "roll": 0
     }
