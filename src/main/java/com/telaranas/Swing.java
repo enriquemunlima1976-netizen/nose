@@ -425,7 +425,7 @@ public final class Swing {
             Vec3 hand = p.getPosition(pt).add(-Math.cos(yaw) * 0.35 * side - Math.sin(yaw) * 0.3, twoHands ? 2.1 : 1.2,
                     -Math.sin(yaw) * 0.35 * side + Math.cos(yaw) * 0.3);
             Vec3 n = anchor.subtract(hand).normalize();
-            for (int k = Low.on ? 0 : -1; k <= (Low.on ? 0 : 1); k++) {
+            for (int k = 0; k < 1; k++) {
                 vertex(lines, m, nm, hand.add(0, k * 0.012, 0), n);
                 vertex(lines, m, nm, anchor.add(0, k * 0.012, 0), n);
             }
