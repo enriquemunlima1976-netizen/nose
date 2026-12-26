@@ -4,6 +4,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -25,6 +27,8 @@ public final class Climb {
     private static String animation;
     private static int jumpWait;
     private static Entity threat;
+    private static float bodyYaw;
+    private static float[] saved;
 
     public static boolean attached() {
         return wall != null || ceiling;
@@ -118,8 +122,42 @@ public final class Climb {
         double rise = up ? 0.2 : down ? -0.2 : 0;
         p.setDeltaMovement(tangent.x * across + wall.getStepX() * 0.05, rise, tangent.z * across + wall.getStepZ() * 0.05);
         p.resetFallDistance();
-        p.yBodyRot = wall.toYRot();
-        show(p, rise != 0 || across != 0 ? "trepar" : "trepar_quieto");
+        boolean moving = rise != 0 || across != 0;
+        float turn = Mth.wrapDegrees(p.getYRot() - wall.toYRot());
+        if (Math.abs(turn) < 60) {            // mirando la pared
+            bodyYaw = wall.toYRot();
+            show(p, moving ? "trepar" : "trepar_quieto");
+        } else if (Math.abs(turn) > 130) {    // de espaldas a la pared
+            bodyYaw = wall.toYRot() + 180;
+            show(p, "pared_atras");
+        } else {                              // de lado: se sujeta con ese brazo
+            bodyYaw = wall.toYRot() + (turn > 0 ? 90 : -90);
+            show(p, turn > 0 ? "pared_izq" : "pared_der");
+        }
+    }
+
+    /** Gira el cuerpo solo al dibujarlo; la cabeza sigue la mirada. */
+    @SubscribeEvent
+    public static void before(RenderPlayerEvent.Pre e) {
+        var p = e.getEntity();
+        if (p != Minecraft.getInstance().player || wall == null) return;
+        saved = new float[] {p.yBodyRot, p.yBodyRotO, p.yHeadRot, p.yHeadRotO};
+        float head = bodyYaw + Mth.clamp(Mth.wrapDegrees(p.getYRot() - bodyYaw), -70F, 70F);
+        p.yBodyRot = bodyYaw;
+        p.yBodyRotO = bodyYaw;
+        p.yHeadRot = head;
+        p.yHeadRotO = head;
+    }
+
+    @SubscribeEvent
+    public static void after(RenderPlayerEvent.Post e) {
+        var p = e.getEntity();
+        if (p != Minecraft.getInstance().player || saved == null) return;
+        p.yBodyRot = saved[0];
+        p.yBodyRotO = saved[1];
+        p.yHeadRot = saved[2];
+        p.yHeadRotO = saved[3];
+        saved = null;
     }
 
     /** Enemigo cercano o proyectil que viene hacia el jugador. */

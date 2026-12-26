@@ -23,6 +23,7 @@ public final class Hud {
     private static final KeyMapping NEXT = key("cambiar3", GLFW.GLFW_KEY_X);
     private static final KeyMapping USE = key("usar2", GLFW.GLFW_KEY_Z);
     private static final KeyMapping SPEED = key("velocidad", GLFW.GLFW_KEY_H);
+    private static final KeyMapping LOW = key("ahorro", GLFW.GLFW_KEY_K);
     private static final long[] READY = new long[Power.values().length];
     private static int selected;
 
@@ -36,6 +37,7 @@ public final class Hud {
         public static void keys(RegisterKeyMappingsEvent e) {
             e.register(NEXT);
             e.register(USE);
+            e.register(LOW);
             e.register(SPEED);
         }
     }
@@ -49,7 +51,12 @@ public final class Hud {
     public static void tick(TickEvent.ClientTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
         LocalPlayer p = Minecraft.getInstance().player;
-        if (p == null || Power.kitOf(p) == null) return;
+        if (p == null) return;
+        while (LOW.consumeClick()) {
+            Low.toggle();
+            p.displayClientMessage(Component.translatable(Low.on ? "msg.telaranas.ahorro_on" : "msg.telaranas.ahorro_off"), true);
+        }
+        if (Power.kitOf(p) == null) return;
         java.util.List<Power> list = Power.of(Power.kitOf(p));
         int total = list.size();
         selected %= total;
@@ -93,6 +100,8 @@ public final class Hud {
         y += 16;
 
         for (Power power : list) {
+            // en ahorro solo se dibuja la habilidad elegida
+            if (Low.on && list.indexOf(power) != selected % list.size()) continue;
             long left = left(p, power.ordinal());
             boolean marked = list.indexOf(power) == selected % list.size();
             boolean noEnergy = !p.isCreative() && Energy.client < power.cost();

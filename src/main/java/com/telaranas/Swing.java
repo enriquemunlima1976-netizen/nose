@@ -345,6 +345,7 @@ public final class Swing {
     }
 
     private static void dust(LocalPlayer p) {
+        if (Low.on) return;
         for (int i = 0; i < 40; i++) {
             double angle = Math.PI * 2 * i / 40;
             p.level().addParticle(ParticleTypes.CLOUD, p.getX() + Math.cos(angle) * 0.5, p.getY() + 0.1,
@@ -387,6 +388,7 @@ public final class Swing {
 
     @SubscribeEvent
     public static void camera(ViewportEvent.ComputeCameraAngles e) {
+        if (Low.on) return;
         e.setRoll(e.getRoll() + roll);
         if (shake > 0) {
             float force = shake * 0.25F;
@@ -398,6 +400,7 @@ public final class Swing {
 
     @SubscribeEvent
     public static void fov(ComputeFovModifierEvent e) {
+        if (Low.on) return;
         if (anchor == null && !diving) return;
         double speed = e.getPlayer().getDeltaMovement().length();
         e.setNewFovModifier(e.getNewFovModifier() + (float) Math.min(0.3, speed * 0.15));
@@ -422,7 +425,7 @@ public final class Swing {
             Vec3 hand = p.getPosition(pt).add(-Math.cos(yaw) * 0.35 * side - Math.sin(yaw) * 0.3, twoHands ? 2.1 : 1.2,
                     -Math.sin(yaw) * 0.35 * side + Math.cos(yaw) * 0.3);
             Vec3 n = anchor.subtract(hand).normalize();
-            for (int k = -1; k <= 1; k++) {
+            for (int k = Low.on ? 0 : -1; k <= (Low.on ? 0 : 1); k++) {
                 vertex(lines, m, nm, hand.add(0, k * 0.012, 0), n);
                 vertex(lines, m, nm, anchor.add(0, k * 0.012, 0), n);
             }

@@ -66,8 +66,10 @@ public enum Power {
         return id.equals(String.valueOf(ForgeRegistries.ITEMS.getKey(stack.getItem())));
     }
 
+    private static final java.util.Map<Kit, java.util.List<Power>> LISTS = new java.util.EnumMap<>(Kit.class);
+
     public static java.util.List<Power> of(Kit kit) {
-        return java.util.Arrays.stream(values()).filter(x -> x.kit == kit).toList();
+        return LISTS.computeIfAbsent(kit, k -> java.util.Arrays.stream(values()).filter(x -> x.kit == k).toList());
     }
 
     public int cost() {

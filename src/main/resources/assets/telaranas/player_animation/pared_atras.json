@@ -1,0 +1,77 @@
+{
+ "name": "pared_atras",
+ "emote": {
+  "beginTick": 0,
+  "endTick": 10,
+  "stopTick": 15,
+  "isLoop": true,
+  "returnTick": 0,
+  "degrees": true,
+  "moves": [
+   {
+    "tick": 0,
+    "easing": "EASEINOUTSINE",
+    "rightArm": {
+     "pitch": 40,
+     "roll": 45
+    }
+   },
+   {
+    "tick": 0,
+    "easing": "EASEINOUTSINE",
+    "leftArm": {
+     "pitch": 40,
+     "roll": -45
+    }
+   },
+   {
+    "tick": 0,
+    "easing": "EASEINOUTSINE",
+    "rightLeg": {
+     "pitch": 35,
+     "roll": 10
+    }
+   },
+   {
+    "tick": 0,
+    "easing": "EASEINOUTSINE",
+    "leftLeg": {
+     "pitch": 10,
+     "roll": -10
+    }
+   },
+   {
+    "tick": 10,
+    "easing": "EASEINOUTSINE",
+    "rightArm": {
+     "pitch": 40,
+     "roll": 45
+    }
+   },
+   {
+    "tick": 10,
+    "easing": "EASEINOUTSINE",
+    "leftArm": {
+     "pitch": 40,
+     "roll": -45
+    }
+   },
+   {
+    "tick": 10,
+    "easing": "EASEINOUTSINE",
+    "rightLeg": {
+     "pitch": 35,
+     "roll": 10
+    }
+   },
+   {
+    "tick": 10,
+    "easing": "EASEINOUTSINE",
+    "leftLeg": {
+     "pitch": 10,
+     "roll": -10
+    }
+   }
+  ]
+ }
+}
