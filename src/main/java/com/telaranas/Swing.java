@@ -56,6 +56,7 @@ public final class Swing {
     private static CameraType savedCamera;
     private static boolean hanging;
     private static boolean twoHands;
+    private static double peak;
     private static final int THROW = 10;
     private static int throwTicks;
     private static int shake;
@@ -94,19 +95,22 @@ public final class Swing {
             landing--;
             p.setDeltaMovement(0, Math.min(0, p.getDeltaMovement().y), 0);
         }
-        if (airborne && anchor == null) {
-            if (p.onGround()) {
-                airborne = false;
-                if (fallSpeed < -0.5) {
-                    landing = 34;
-                    Anim.play(p, "aterrizaje");
-                    film(mc, 38);
-                    shake = 10;
-                    dust(p);
-                }
-            } else if (p.isInWater() || p.getAbilities().flying) {
-                airborne = false;
+        // altura maxima alcanzada en el aire
+        if (p.isInWater() || p.getAbilities().flying || p.isFallFlying() || anchor != null || Climb.attached()) {
+            peak = p.getY();
+        } else if (!p.onGround()) {
+            peak = Math.max(peak, p.getY());
+        } else {
+            if (peak - p.getY() >= 8 && Power.kitOf(p) != null) {
+                boolean suit = Power.kitOf(p) == Power.Kit.ARANA;
+                landing = 34;
+                Anim.play(p, suit ? "caida_traje" : "aterrizaje");
+                film(mc, 38);
+                shake = 10;
+                dust(p);
             }
+            peak = p.getY();
+            airborne = false;
         }
         fallSpeed = p.getDeltaMovement().y;
         boolean boost = false;
@@ -149,7 +153,7 @@ public final class Swing {
 
         if (!mc.options.keyUse.isDown()) needRelease = false;
         boolean shooter = Telaranas.isShooter(p.getMainHandItem()) || Telaranas.isShooter(p.getOffhandItem());
-        boolean wants = shooter && Telaranas.clientSwingMode && mc.options.keyUse.isDown() && mc.screen == null;
+        boolean wants = !Climb.attached() && shooter && Telaranas.clientSwingMode && mc.options.keyUse.isDown() && mc.screen == null;
         if (!wants || p.isInWater() || p.getAbilities().flying) {
             if (anchor != null) release(p, false);
         } else if (anchor == null && !needRelease) {
@@ -349,7 +353,7 @@ public final class Swing {
     }
 
     /** Camara en tercera persona durante la escena. */
-    private static void film(Minecraft mc, int ticks) {
+    static void film(Minecraft mc, int ticks) {
         if (savedCamera == null) {
             savedCamera = mc.options.getCameraType();
             if (savedCamera.isFirstPerson()) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);

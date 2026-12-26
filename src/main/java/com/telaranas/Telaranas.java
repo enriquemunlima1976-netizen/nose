@@ -85,6 +85,7 @@ public class Telaranas {
         CHANNEL.registerMessage(2, Power.Use.class, Power.Use::encode, Power.Use::decode, Power.Use::handle);
         MinecraftForge.EVENT_BUS.addListener(this::onUse);
         MinecraftForge.EVENT_BUS.addListener(this::onFall);
+        MinecraftForge.EVENT_BUS.addListener(Trap::tick);
         MinecraftForge.EVENT_BUS.addListener(this::onTick);
         MinecraftForge.EVENT_BUS.addListener(this::onLogin);
     }
@@ -156,7 +157,7 @@ public class Telaranas {
 
     private void onFall(LivingFallEvent e) {
         if (e.getEntity() instanceof ServerPlayer p
-                && (p.getPersistentData().getBoolean("telaranas_picada")
+                && (Power.kitOf(p) != null || p.getPersistentData().getBoolean("telaranas_picada")
                 || p.level().getGameTime() < p.getPersistentData().getLong("telaranas_seguro"))) {
             e.setCanceled(true);
         }

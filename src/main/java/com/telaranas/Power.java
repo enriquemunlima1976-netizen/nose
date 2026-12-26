@@ -22,7 +22,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 /** Habilidades de cada equipo. */
 public enum Power {
     DISPARO(10), RAFAGA(60), RED(200), TIRON_ENEMIGO(60), LANZAMIENTO(100),
-    SUPERSALTO(60), EMBESTIDA(80), ESCUDO(400), SENTIDO(300), PICADA(100),
+    SUPERSALTO(60), EMBESTIDA(80), ESCUDO(400), PICADA(100),
     VELOCIDAD(Kit.FLASH, 10), IMPULSO(Kit.FLASH, 40), LENTO(Kit.FLASH, 400), TORBELLINO(Kit.FLASH, 200), DESCARGA(Kit.FLASH, 80),
     BLOQUEO(Kit.ESCUDO, 160), CARGA(Kit.ESCUDO, 80), GOLPE_SUELO(Kit.ESCUDO, 160),
     ONDA(Kit.GUANTE, 100), LEVITAR(Kit.GUANTE, 200), AGARRE(Kit.GUANTE, 60), CHASQUIDO(Kit.GUANTE, 6000);
@@ -122,10 +122,14 @@ public enum Power {
             case DISPARO -> shoot(p, 0);
             case RAFAGA -> { for (int i = -2; i <= 2; i++) shoot(p, i * 8); }
             case RED -> {
-                for (LivingEntity t : near(p, 8)) {
-                    give(t, MobEffects.MOVEMENT_SLOWDOWN, 120, 6);
-                    give(t, MobEffects.WEAKNESS, 120, 1);
-                    puff(p, t.position().add(0, 1, 0));
+                if (aimed(p) instanceof net.minecraft.world.entity.Mob mob && mob.getMaxHealth() < 100) {
+                    Vec3 from = p.getEyePosition().add(0, -0.3, 0);
+                    Vec3 way = mob.getEyePosition().subtract(from);
+                    for (int i = 1; i < 30; i++) {
+                        Vec3 at = from.add(way.scale(i / 30.0));
+                        ((ServerLevel) p.level()).sendParticles(ParticleTypes.ITEM_SNOWBALL, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+                    }
+                    Trap.catchMob((ServerLevel) p.level(), mob, p.position());
                 }
             }
             case TIRON_ENEMIGO, LANZAMIENTO -> {
@@ -153,7 +157,6 @@ public enum Power {
                 give(p, MobEffects.DAMAGE_RESISTANCE, 160, 1);
                 give(p, MobEffects.ABSORPTION, 160, 1);
             }
-            case SENTIDO -> { for (LivingEntity t : near(p, 32)) give(t, MobEffects.GLOWING, 200, 0); }
             case PICADA -> p.getPersistentData().putBoolean("telaranas_picada", true);
             case VELOCIDAD -> { }   // se maneja en Speed
             case IMPULSO -> push(p, new Vec3(look.x * 3, 0.2, look.z * 3));

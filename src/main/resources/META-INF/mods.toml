@@ -4,7 +4,7 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="telaranas"
-version="1.10.0"
+version="1.11.0"
 displayName="Powers Core"
 description='''Balanceo con fisica para el lanzatelaranas de powers heroes ultimate.'''
 
