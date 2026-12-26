@@ -35,7 +35,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 public class Telaranas {
     public static final String MODID = "telaranas";
     private static final java.util.Set<String> SHOOTERS = java.util.Set.of(
-            "powers_heroes_infinity_war:shoot", "powers_heroes_infinity_war:fwofemowf", "powers_heroes_infinity_war:wed");
+            "powers_heroes_ultimate:lanzatelaranas", "powers_heroes_ultimate:lanzatelara", "powers_heroes_ultimate:telaranasv");
     private static final String VERSION = "1";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
@@ -75,7 +75,7 @@ public class Telaranas {
             .build("spiderweb_fluid"));
 
     public Telaranas() {
-        HeroItems.SHIELD.getId(); // carga los objetos antes de registrar
+        HeroItems.GLOVE.getId(); // carga los objetos antes de registrar
         ITEMS.register(FMLJavaModLoadingContext.get().getModEventBus());
         FMLJavaModLoadingContext.get().getModEventBus().addListener(HeroItems::tabs);
         ENTITIES.register(FMLJavaModLoadingContext.get().getModEventBus());

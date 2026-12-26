@@ -44,11 +44,15 @@ public enum Power {
     /** El objeto en la mano manda sobre el traje puesto. null = ninguno. */
     public static Kit kitOf(Player p) {
         if (p.getMainHandItem().is(HeroItems.GLOVE.get()) || p.getOffhandItem().is(HeroItems.GLOVE.get())) return Kit.GUANTE;
-        if (p.getMainHandItem().is(HeroItems.SHIELD.get()) || p.getOffhandItem().is(HeroItems.SHIELD.get())) return Kit.ESCUDO;
+        if (is(p.getMainHandItem(), "powers_heroes_ultimate:escudocapitanamerica") || is(p.getOffhandItem(), "powers_heroes_ultimate:escudocapitanamerica")) return Kit.ESCUDO;
         for (var stack : p.getArmorSlots()) {
-            if (String.valueOf(ForgeRegistries.ITEMS.getKey(stack.getItem())).startsWith("telaranas:flash_")) return Kit.FLASH;
+            if (String.valueOf(ForgeRegistries.ITEMS.getKey(stack.getItem())).startsWith("powers_heroes_ultimate:flash_")) return Kit.FLASH;
         }
         return wearingSuit(p) ? Kit.ARANA : null;
+    }
+
+    private static boolean is(net.minecraft.world.item.ItemStack stack, String id) {
+        return id.equals(String.valueOf(ForgeRegistries.ITEMS.getKey(stack.getItem())));
     }
 
     public static java.util.List<Power> of(Kit kit) {
@@ -62,7 +66,7 @@ public enum Power {
     public static boolean wearingSuit(Player p) {
         for (var stack : p.getArmorSlots()) {
             if (String.valueOf(ForgeRegistries.ITEMS.getKey(stack.getItem()))
-                    .startsWith("powers_heroes_infinity_war:spiderclassic")) return true;
+                    .startsWith("powers_heroes_ultimate:spiderclassic")) return true;
         }
         return false;
     }
